@@ -22,18 +22,17 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  function navigateToSquad(squadId) {
+  function navigateToSquad(squadId, fromMessages = false) {
     window.history.pushState({}, '', `/squad/${squadId}`)
-    setRoute({ view: 'squad', squadId })
-  }
-
-  function navigateHome() {
-    window.history.pushState({}, '', '/')
-    setRoute({ view: 'ig', squadId: null })
+    setRoute({ view: 'squad', squadId, fromMessages })
   }
 
   if (route.view === 'squad' && route.squadId) {
-    return <SquadCard squadId={route.squadId} onBack={navigateHome} />
+    return (
+      <div className={route.fromMessages ? 'trip-details-enter' : undefined}>
+        <SquadCard squadId={route.squadId} />
+      </div>
+    )
   }
 
   return <IGClone reels={reels} onExtracted={navigateToSquad} />
