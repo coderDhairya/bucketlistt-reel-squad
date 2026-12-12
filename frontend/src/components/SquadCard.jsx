@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import SeasonChart from './SeasonChart'
+import { trackEvent, withTeamTag } from '../lib/tracking'
 
 const CHIP_PALETTES = [
   { badge: 'bg-[#FF4D3D] text-white', pill: 'bg-orange-50 text-orange-950 ring-orange-200' },
@@ -85,6 +86,16 @@ export default function SquadCard({ squadId }) {
 
   useEffect(() => {
     loadSquad()
+    // Count each browser's first open of a squad link once (approximate unique opens)
+    try {
+      const key = `bl_viewed_${squadId}`
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, '1')
+        trackEvent('squad_view', squadId)
+      }
+    } catch {
+      trackEvent('squad_view', squadId)
+    }
   }, [squadId])
 
   if (loading) return <AppLaunch />
@@ -158,7 +169,7 @@ export default function SquadCard({ squadId }) {
   const hasSavedVotes = voterCount > 0
   const canSendToSquad = pickedHolidays.length > 0
   const canBookTrip = voterCount >= 2
-  const bookingUrl = BOOKING_URLS[experience.id] || 'https://www.bucketlistt.com/'
+  const bookingUrl = withTeamTag(BOOKING_URLS[experience.id] || 'https://www.bucketlistt.com/', squadId)
   const safeMilestone = SAFE_MILESTONES[experience.id] || '10,000+ Safe Experiences'
 
   const shareUrl = `${window.location.origin}/squad/${squadId}`
@@ -453,6 +464,7 @@ export default function SquadCard({ squadId }) {
               href={bookingUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() => trackEvent('book_click', squadId)}
               className="hidden w-full items-center justify-center gap-2 rounded-full bg-[#FF4D3D] py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#e84233] lg:flex"
             >
               <ExternalLink className="h-4 w-4" />
@@ -497,6 +509,7 @@ export default function SquadCard({ squadId }) {
               href={bookingUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() => trackEvent('book_click', squadId)}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FF4D3D] py-3 text-xs font-extrabold text-white shadow-md hover:bg-[#e84233]"
             >
               <ExternalLink className="h-3.5 w-3.5" /> Book Trip →
@@ -553,13 +566,17 @@ export default function SquadCard({ squadId }) {
                 href={`https://wa.me/?text=${waText}`}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackEvent('share_whatsapp', squadId)}
                 className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-center text-xs font-bold text-white"
               >
                 Open WhatsApp →
               </a>
               <button
                 type="button"
-                onClick={() => navigator.clipboard?.writeText(shareUrl).catch(() => {})}
+                onClick={() => {
+                  trackEvent('share_copy', squadId)
+                  navigator.clipboard?.writeText(shareUrl).catch(() => {})
+                }}
                 className="rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-slate-700"
               >
                 Copy Link

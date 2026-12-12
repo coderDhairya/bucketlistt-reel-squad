@@ -26,6 +26,7 @@ def init_db(reset: bool = False) -> None:
 
     if reset:
         for tbl in [
+            "events",
             "unmatched_demand",
             "squad_polls",
             "okghumo_slots",
@@ -109,6 +110,13 @@ def init_db(reset: bool = False) -> None:
             lock_type TEXT,
             locked_holiday_id TEXT,
             simulated_offset_days INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            squad_id TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
 
