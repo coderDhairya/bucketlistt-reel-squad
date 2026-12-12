@@ -52,6 +52,19 @@ class HubConfirmRequest(BaseModel):
     experience_id: str
 
 
+class EventRequest(BaseModel):
+    type: str
+    squad_id: str | None = None
+
+
+# Funnel events the frontend may report. Server-side events (squad_created, vote) are logged directly.
+CLIENT_EVENT_TYPES = {"squad_view", "share_whatsapp", "share_copy", "book_click"}
+
+
+def _log_event(conn, event_type: str, squad_id: str | None) -> None:
+    conn.execute("INSERT INTO events (event_type, squad_id) VALUES (?, ?)", (event_type, squad_id))
+
+
 def _fetch_experience_bundle(conn, experience_id: str) -> dict[str, Any]:
     exp_row = conn.execute("SELECT * FROM experiences WHERE id = ?", (experience_id,)).fetchone()
     if not exp_row:
@@ -194,6 +207,7 @@ async def extract_reel(req: ExtractRequest) -> dict[str, Any]:
             json.dumps(initial_votes),
         ),
     )
+    _log_event(conn, "squad_created", squad_id)
     conn.commit()
     conn.close()
 
@@ -308,6 +322,7 @@ def vote_squad(squad_id: str, req: VoteRequest) -> dict[str, Any]:
     votes = json.loads(row["votes_json"])
     votes[name] = req.holiday_ids
     conn.execute("UPDATE squad_polls SET votes_json = ? WHERE id = ?", (json.dumps(votes), squad_id))
+    _log_event(conn, "vote", squad_id)
     conn.commit()
     conn.close()
     return get_squad(squad_id)
@@ -332,6 +347,63 @@ def simulate_revival(squad_id: str) -> dict[str, Any]:
     conn.commit()
     conn.close()
     return get_squad(squad_id)
+
+
+@app.post("/api/event", status_code=204)
+def record_event(req: EventRequest) -> None:
+    if req.type not in CLIENT_EVENT_TYPES:
+        raise HTTPException(status_code=400, detail="Unknown event type")
+    squad_id = (req.squad_id or "")[:32] or None
+    conn = get_conn()
+    _log_event(conn, req.type, squad_id)
+    conn.commit()
+    conn.close()
+
+
+@app.get("/api/stats")
+def funnel_stats() -> dict[str, Any]:
+    """Funnel numbers for the pitch: used -> shared -> voted -> clicked through to Bucketlistt."""
+    conn = get_conn()
+    events = {
+        r["event_type"]: {"total": r["total"], "squads": r["squads"]}
+        for r in conn.execute(
+            "SELECT event_type, COUNT(*) AS total, COUNT(DISTINCT squad_id) AS squads FROM events GROUP BY event_type"
+        ).fetchall()
+    }
+    voter_counts = []
+    # Only squads created since tracking started, so old test data doesn't skew the funnel
+    for r in conn.execute(
+        "SELECT votes_json FROM squad_polls WHERE id IN (SELECT squad_id FROM events WHERE event_type = 'squad_created')"
+    ).fetchall():
+        votes = json.loads(r["votes_json"] or "{}")
+        voter_counts.append(sum(1 for ids in votes.values() if ids))
+    squads_shared = conn.execute(
+        "SELECT COUNT(DISTINCT squad_id) FROM events WHERE event_type IN ('share_whatsapp', 'share_copy')"
+    ).fetchone()[0]
+    conn.close()
+
+    def squads_with(event_type: str) -> int:
+        return events.get(event_type, {}).get("squads", 0)
+
+    created = squads_with("squad_created")
+    squads_with_votes = sum(1 for n in voter_counts if n > 0)
+    return {
+        "squads_created": created,
+        "squads_shared": squads_shared,
+        "share_clicks": {
+            "whatsapp": events.get("share_whatsapp", {}).get("total", 0),
+            "copy_link": events.get("share_copy", {}).get("total", 0),
+        },
+        "squad_link_opens": events.get("squad_view", {}).get("total", 0),
+        "squads_with_votes": squads_with_votes,
+        "total_voters": sum(voter_counts),
+        "avg_voters_per_voted_squad": round(sum(voter_counts) / squads_with_votes, 2) if squads_with_votes else 0,
+        "squads_with_2plus_voters": sum(1 for n in voter_counts if n >= 2),
+        "bucketlistt_clicks": events.get("book_click", {}).get("total", 0),
+        "squads_clicked_through": squads_with("book_click"),
+        "click_through_rate": round(squads_with("book_click") / created, 3) if created else 0,
+        "events": events,
+    }
 
 
 @app.get("/api/demand-leads")
