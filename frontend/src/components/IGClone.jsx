@@ -54,6 +54,8 @@ export default function IGClone({ reels, onExtracted }) {
   const [saved, setSaved] = useState({})
   const [following, setFollowing] = useState({})
   const [dmToast, setDmToast] = useState('')
+  const [dmMessages, setDmMessages] = useState([])
+  const [dmBanner, setDmBanner] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [shareSearch, setShareSearch] = useState('')
@@ -146,13 +148,56 @@ export default function IGClone({ reels, onExtracted }) {
     }
   }
 
-  function handleDmBucketlistt(targetReel) {
-    setDmToast('Sent to @bucketlistt DM! Generating instant Squad link...')
-    setTimeout(() => {
-      setDmToast('')
-      runExtraction({ reel_id: targetReel.id, source_channel: 'ig_dm_bot' })
-    }, 550)
+  async function handleDmBucketlistt(targetReel) {
+    if (!targetReel) return
+    setError('')
+    setExtracting(true)
+    setStatusLog(['Sending Reel to @bucketlistt DM...'])
+    try {
+      const resp = await fetch('/api/extract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reel_id: targetReel.id, source_channel: 'ig_dm_bot' }),
+      })
+      const data = await resp.json()
+      if (!resp.ok) {
+        setError(data.detail || 'Could not send DM')
+        setExtracting(false)
+        return
+      }
+      const sqResp = await fetch(`/api/squad/${data.squad_id}`)
+      const sqData = await sqResp.json()
+      const exp = sqData.experience
+      const newMsg = {
+        id: data.squad_id,
+        reelTitle: targetReel.title,
+        thumbUrl: targetReel.thumb_url,
+        squadId: data.squad_id,
+        expTitle: exp?.title || targetReel.title,
+        price: exp?.verified_price || 0,
+        eligibility: exp?.eligibility_rules || '',
+        unread: true,
+      }
+      setDmMessages((prev) => [newMsg, ...prev])
+      setExtracting(false)
+      setShareReel(null)
+      setDmBanner(newMsg)
+      setTimeout(() => {
+        setDmBanner((curr) => (curr?.id === newMsg.id ? null : curr))
+      }, 6000)
+    } catch {
+      setError('Backend unreachable. Make sure FastAPI is running.')
+      setExtracting(false)
+    }
   }
+
+  function openMessagesInbox() {
+    setDmBanner(null)
+    setDmMessages((prev) => prev.map((m) => ({ ...m, unread: false })))
+    setDmModalOpen(true)
+  }
+
+  const unreadDmCount = dmMessages.filter((m) => m.unread).length
 
   function handleNavClick(key) {
     setActiveNav(key)
@@ -161,7 +206,7 @@ export default function IGClone({ reels, onExtracted }) {
       setError('')
       setUrlModalOpen(true)
     } else if (key === 'messages') {
-      setDmModalOpen(true)
+      openMessagesInbox()
     } else if (key === 'search') {
       setSearchOpen((prev) => !prev)
     } else if (key === 'reels' || key === 'home') {
@@ -173,9 +218,9 @@ export default function IGClone({ reels, onExtracted }) {
   const railItems = [
     { key: 'home', label: 'Home', icon: Home },
     { key: 'reels', label: 'Reels', icon: Clapperboard },
-    { key: 'messages', label: 'Messages', icon: Send },
+    { key: 'messages', label: 'Messages', icon: Send, badge: unreadDmCount > 0 ? String(unreadDmCount) : null },
     { key: 'search', label: 'Search', icon: Search },
-    { key: 'notifications', label: 'Notifications', icon: Heart, badge: '1' },
+    { key: 'notifications', label: 'Notifications', icon: Heart },
     { key: 'create', label: 'Test URL', icon: Plus },
     { key: 'profile', label: 'Profile', icon: User },
   ]
@@ -606,10 +651,17 @@ export default function IGClone({ reels, onExtracted }) {
           {/* Floating Bottom-Right Messages Pill (Matches Screenshot!) */}
           <button
             type="button"
-            onClick={() => setDmModalOpen(true)}
+            onClick={openMessagesInbox}
             className="absolute bottom-5 right-6 hidden items-center gap-3 rounded-full border border-[#262626] bg-[#181818] px-4 py-2.5 text-sm font-semibold text-white shadow-xl transition hover:bg-[#262626] md:flex"
           >
-            <Send className="h-4 w-4 text-white" />
+            <div className="relative">
+              <Send className="h-4 w-4 text-white" />
+              {unreadDmCount > 0 && (
+                <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF3040] px-1 text-[9px] font-bold text-white">
+                  {unreadDmCount}
+                </span>
+              )}
+            </div>
             <span>Messages</span>
             <div className="flex -space-x-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#181818] bg-[#E4432C] text-[11px] font-extrabold text-white">
@@ -624,6 +676,29 @@ export default function IGClone({ reels, onExtracted }) {
             </div>
           </button>
         </div>
+
+        {/* Instagram DM Notification Popup Banner */}
+        {dmBanner && (
+          <button
+            type="button"
+            onClick={openMessagesInbox}
+            className="fixed right-4 top-4 z-50 flex max-w-xs items-center gap-3 rounded-2xl border border-[#363636] bg-[#181818]/95 p-3 text-left text-white shadow-2xl backdrop-blur transition hover:bg-[#262626]"
+          >
+            <img
+              src={bucketlisttIcon}
+              alt="@bucketlistt"
+              className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-[#FF4D3D]"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-white">
+                @bucketlistt <span className="font-normal text-[#A8A8A8]">• just now</span>
+              </p>
+              <p className="truncate text-[11px] text-[#E5E5E5]">
+                Verified {dmBanner.expTitle} — Tap to check trip details →
+              </p>
+            </div>
+          </button>
+        )}
 
         {/* Mobile Bottom Instagram Nav Bar (< md) */}
         <nav className="flex w-full items-center justify-around border-t border-[#262626] bg-[#000000] py-2.5 md:hidden">
@@ -643,9 +718,11 @@ export default function IGClone({ reels, onExtracted }) {
           </button>
           <button type="button" onClick={() => handleNavClick('messages')} className="relative p-1 text-white">
             <Send className="h-6 w-6 text-[#A8A8A8]" />
-            <span className="absolute -right-1 -top-0.5 rounded-full bg-[#FF3040] px-1 text-[9px] font-bold">
-              1
-            </span>
+            {unreadDmCount > 0 && (
+              <span className="absolute -right-1 -top-0.5 rounded-full bg-[#FF3040] px-1 text-[9px] font-bold">
+                {unreadDmCount}
+              </span>
+            )}
           </button>
         </nav>
       </main>
@@ -977,20 +1054,47 @@ export default function IGClone({ reels, onExtracted }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2 rounded-xl bg-[#000000] p-3 text-xs">
+            <div className="max-h-[320px] space-y-3 overflow-y-auto rounded-xl bg-[#000000] p-3 text-xs">
               <div className="max-w-[85%] rounded-2xl bg-[#262626] px-3 py-2 text-[#F5F5F5]">
-                DM me any adventure Reel and I’ll verify real OkGhumo prices, rules & upcoming long weekends for your squad!
+                DM me any adventure Reel and I’ll verify real OkGhumo prices, safety rules & upcoming holidays for your squad!
               </div>
-              <div className="ml-auto max-w-[85%] rounded-2xl bg-[#3797F0] px-3 py-2 text-white">
-                Sharing: {currentReel?.title}
-              </div>
+
+              {dmMessages.map((msg) => (
+                <div key={msg.id} className="space-y-2 border-t border-[#262626] pt-2.5">
+                  <div className="ml-auto max-w-[85%] rounded-2xl bg-[#3797F0] px-3 py-2 text-white">
+                    Shared Reel: <span className="font-semibold">{msg.reelTitle}</span>
+                  </div>
+                  <div className="max-w-[92%] overflow-hidden rounded-2xl border border-[#363636] bg-[#181818]">
+                    <div className="p-3">
+                      <p className="text-[11px] font-bold text-[#FF4D3D]">
+                        ✓ Verified on Bucketlistt
+                      </p>
+                      <p className="mt-0.5 text-xs font-extrabold text-white">
+                        {msg.expTitle} • ₹{msg.price.toLocaleString('en-IN')}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-[#A8A8A8]">{msg.eligibility}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDmModalOpen(false)
+                          onExtracted(msg.squadId)
+                        }}
+                        className="mt-2.5 w-full rounded-xl bg-[#FF4D3D] py-2 text-center text-xs font-bold text-white hover:bg-[#e84233]"
+                      >
+                        Check Your Trip Details →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
             <button
               type="button"
+              disabled={extracting}
               onClick={() => handleDmBucketlistt(currentReel)}
-              className="mt-3 w-full rounded-xl bg-[#0095F6] py-2.5 text-xs font-bold text-white hover:bg-[#1877F2]"
+              className="mt-3 w-full rounded-xl bg-[#0095F6] py-2.5 text-xs font-bold text-white hover:bg-[#1877F2] disabled:opacity-50"
             >
-              Send Current Reel to @bucketlistt DM →
+              {extracting ? 'Sending to @bucketlistt...' : `Send "${currentReel?.title}" to @bucketlistt →`}
             </button>
           </div>
         </div>
