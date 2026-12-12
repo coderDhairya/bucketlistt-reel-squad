@@ -100,6 +100,7 @@ def init_db(reset: bool = False) -> None:
             source_channel TEXT NOT NULL,
             confidence REAL NOT NULL,
             needs_disambiguation INTEGER DEFAULT 0,
+            is_unmatched INTEGER DEFAULT 0,
             candidate_ids_json TEXT DEFAULT '[]',
             claimed_price INTEGER,
             extracted_clues_json TEXT DEFAULT '[]',
@@ -120,6 +121,10 @@ def init_db(reset: bool = False) -> None:
         );
         """
     )
+
+    poll_cols = {row[1] for row in cur.execute("PRAGMA table_info(squad_polls)").fetchall()}
+    if "is_unmatched" not in poll_cols:
+        cur.execute("ALTER TABLE squad_polls ADD COLUMN is_unmatched INTEGER DEFAULT 0")
 
     if cur.execute("SELECT COUNT(*) FROM experiences").fetchone()[0] == 0:
         experiences = [

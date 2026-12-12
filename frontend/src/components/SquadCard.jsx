@@ -129,15 +129,15 @@ export default function SquadCard({ squadId }) {
 
   async function handleSendToSquad() {
     setVoteError('')
+    if (!pickedHolidays.length) return
     const trimmed = friendName.trim()
-    const hasVotesAlready = Object.keys(votes || {}).length > 0
 
     // If user entered name + holidays, save their vote before opening WhatsApp share
-    if (trimmed && pickedHolidays.length) {
+    if (trimmed) {
       const ok = await submitVote()
       if (!ok) return
-    } else if (!hasVotesAlready) {
-      setVoteError('Pick at least 1 holiday and enter your name before sending to squad.')
+    } else if (!hasSavedVotes) {
+      setVoteError('Enter your name above before sending to squad.')
       return
     }
 
@@ -154,11 +154,10 @@ export default function SquadCard({ squadId }) {
     setData(await resp.json())
   }
 
-  const voterCount = Object.keys(votes || {}).length
+  const voterCount = Object.values(votes || {}).filter((ids) => Array.isArray(ids) && ids.length > 0).length
   const hasSavedVotes = voterCount > 0
-  const hasDraftVote = pickedHolidays.length > 0 && friendName.trim().length > 0
-  const canSendToSquad = hasSavedVotes || hasDraftVote
-  const canBookTrip = voterCount > 1
+  const canSendToSquad = pickedHolidays.length > 0
+  const canBookTrip = voterCount >= 2
   const bookingUrl = BOOKING_URLS[experience.id] || 'https://www.bucketlistt.com/'
   const safeMilestone = SAFE_MILESTONES[experience.id] || '10,000+ Safe Experiences'
 
@@ -216,25 +215,29 @@ export default function SquadCard({ squadId }) {
             </div>
           </div>
 
-        {/* 1-Tap Hub Disambiguation if Reel lacked clear hub */}
-        {squad.needs_disambiguation && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3">
+        {/* 1-Tap Hub Disambiguation or Similar-Trip Fallback */}
+        {(squad.needs_disambiguation || squad.is_unmatched) && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5">
             <p className="text-xs font-bold text-amber-900">
-              Confirm exact hub (Reel didn’t tag location):
+              {squad.is_unmatched
+                ? 'Couldn’t identify the exact trip from this Reel — pick a similar Bucketlistt option:'
+                : 'Confirm exact hub (Reel didn’t tag location):'}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {(candidates.length ? candidates : allExperiences.slice(0, 3)).map((c) => (
+              {(candidates.length ? candidates : allExperiences.slice(0, 4)).map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => confirmHub(c.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                     c.id === experience.id
                       ? 'bg-amber-900 text-white'
-                      : 'bg-white text-amber-900 ring-1 ring-amber-300'
+                      : 'bg-white text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100'
                   }`}
                 >
-                  {c.hub} (₹{c.verified_price})
+                  {squad.is_unmatched
+                    ? `${c.title} • ₹${c.verified_price.toLocaleString('en-IN')}`
+                    : `${c.hub} (₹${c.verified_price.toLocaleString('en-IN')})`}
                 </button>
               ))}
             </div>
@@ -424,20 +427,26 @@ export default function SquadCard({ squadId }) {
               {voteError}
             </p>
           )}
-          {canSendToSquad ? (
+          <div className="hidden space-y-1.5 lg:block">
             <button
               type="button"
+              disabled={!canSendToSquad}
               onClick={handleSendToSquad}
-              className="hidden w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-700 lg:flex"
+              className={`flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold transition ${
+                canSendToSquad
+                  ? 'cursor-pointer bg-emerald-600 text-white shadow-md hover:bg-emerald-700'
+                  : 'cursor-not-allowed bg-slate-200 text-slate-400'
+              }`}
             >
               <Share2 className="h-4 w-4" />
               Send to Squad
             </button>
-          ) : (
-            <div className="hidden rounded-2xl border border-dashed border-slate-300 bg-white/80 px-4 py-3 text-center text-xs font-medium text-slate-500 lg:block">
-              Select a holiday & enter your name above to unlock <strong className="text-slate-700">Send to Squad</strong>
-            </div>
-          )}
+            {!canSendToSquad && (
+              <p className="text-center text-[11px] font-medium text-slate-500">
+                Select at least 1 holiday option above to send
+              </p>
+            )}
+          </div>
 
           {canBookTrip ? (
             <a
@@ -469,20 +478,19 @@ export default function SquadCard({ squadId }) {
           <p className="text-center text-[11px] font-semibold text-rose-600">{voteError}</p>
         )}
         <div className="mx-auto flex w-full max-w-lg items-center gap-2">
-          {canSendToSquad ? (
-            <button
-              type="button"
-              onClick={handleSendToSquad}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-600 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-emerald-700"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              Send to Squad
-            </button>
-          ) : (
-            <div className="flex-1 rounded-full border border-dashed border-slate-300 bg-slate-50 py-2.5 text-center text-[11px] font-medium text-slate-500">
-              Select a holiday & enter your name above
-            </div>
-          )}
+          <button
+            type="button"
+            disabled={!canSendToSquad}
+            onClick={handleSendToSquad}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-3 text-xs font-extrabold transition ${
+              canSendToSquad
+                ? 'cursor-pointer bg-emerald-600 text-white shadow-md hover:bg-emerald-700'
+                : 'cursor-not-allowed bg-slate-200 text-slate-400'
+            }`}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Send to Squad
+          </button>
 
           {canBookTrip ? (
             <a

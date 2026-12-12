@@ -177,8 +177,8 @@ async def extract_reel(req: ExtractRequest) -> dict[str, Any]:
         """
         INSERT INTO squad_polls
         (id, experience_id, reel_title, source_channel, confidence, needs_disambiguation,
-         candidate_ids_json, claimed_price, extracted_clues_json, votes_json)
-        VALUES (?,?,?,?,?,?,?,?,?,?)
+         is_unmatched, candidate_ids_json, claimed_price, extracted_clues_json, votes_json)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """,
         (
             squad_id,
@@ -187,6 +187,7 @@ async def extract_reel(req: ExtractRequest) -> dict[str, Any]:
             req.source_channel,
             match["confidence"],
             1 if match["needs_disambiguation"] else 0,
+            1 if match["is_unmatched"] else 0,
             json.dumps(match["candidate_ids"]),
             match["claimed_price"],
             json.dumps(match["clues"]),
@@ -203,6 +204,7 @@ async def extract_reel(req: ExtractRequest) -> dict[str, Any]:
         "steps": steps,
         "confidence": match["confidence"],
         "needs_disambiguation": match["needs_disambiguation"],
+        "is_unmatched": match["is_unmatched"],
     }
 
 
@@ -238,13 +240,14 @@ def get_squad(squad_id: str) -> dict[str, Any]:
     candidates = []
     if candidate_ids:
         placeholders = ",".join("?" for _ in candidate_ids)
-        candidates = [
-            dict(r)
+        rows_by_id = {
+            r["id"]: dict(r)
             for r in conn.execute(
                 f"SELECT id, title, hub, verified_price FROM experiences WHERE id IN ({placeholders})",
                 candidate_ids,
             ).fetchall()
-        ]
+        }
+        candidates = [rows_by_id[cid] for cid in candidate_ids if cid in rows_by_id]
 
     votes = json.loads(poll["votes_json"])
     reel_row = conn.execute(
@@ -262,6 +265,7 @@ def get_squad(squad_id: str) -> dict[str, Any]:
             "source_channel": poll["source_channel"],
             "confidence": poll["confidence"],
             "needs_disambiguation": bool(poll["needs_disambiguation"]),
+            "is_unmatched": bool(poll["is_unmatched"]) if "is_unmatched" in poll else False,
             "claimed_price": poll["claimed_price"],
             "clues": json.loads(poll["extracted_clues_json"]),
             "lock_status": poll["lock_status"],
@@ -283,7 +287,7 @@ def get_squad(squad_id: str) -> dict[str, Any]:
 def confirm_hub(squad_id: str, req: HubConfirmRequest) -> dict[str, Any]:
     conn = get_conn()
     conn.execute(
-        "UPDATE squad_polls SET experience_id = ?, needs_disambiguation = 0 WHERE id = ?",
+        "UPDATE squad_polls SET experience_id = ?, needs_disambiguation = 0, is_unmatched = 0 WHERE id = ?",
         (req.experience_id, squad_id),
     )
     conn.commit()

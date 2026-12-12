@@ -106,8 +106,28 @@ def match_experiences(text: str, experiences: list[dict[str, Any]], llm_hint: di
     hub_explicit = any(e["hub"].lower().split()[0] in lower_text for e in experiences)
     raw_conf = min(0.97, max(0.45, 0.52 + (best_score - second_score) * 0.09 + (0.14 if hub_explicit else -0.05)))
 
-    needs_disambig = (not hub_explicit) or (best_score - second_score < 1.5)
-    candidates = [item[1]["id"] for item in scored[:2] if item[0] > 0] or [best_exp["id"]]
+    is_unmatched = best_score < 1.5
+    needs_disambig = is_unmatched or (not hub_explicit) or (best_score - second_score < 1.5)
+    if is_unmatched:
+        # Fallback when scraped Reel can't be matched confidently: surface partial matches + up to 4 diverse Bucketlistt options
+        seen_ids: list[str] = [item[1]["id"] for item in scored if item[0] > 0][:4]
+        seen_cats: set[str] = {
+            item[1]["category"] for item in scored if item[1]["id"] in seen_ids
+        }
+        for _, exp, _ in scored:
+            if len(seen_ids) >= 4:
+                break
+            if exp["id"] not in seen_ids and exp["category"] not in seen_cats:
+                seen_ids.append(exp["id"])
+                seen_cats.add(exp["category"])
+        for _, exp, _ in scored:
+            if len(seen_ids) >= 4:
+                break
+            if exp["id"] not in seen_ids:
+                seen_ids.append(exp["id"])
+        candidates = seen_ids
+    else:
+        candidates = [item[1]["id"] for item in scored[:2] if item[0] > 0] or [best_exp["id"]]
 
     claimed_price = (llm_hint or {}).get("claimed_price") or extract_claimed_price(text)
 
@@ -118,5 +138,5 @@ def match_experiences(text: str, experiences: list[dict[str, Any]], llm_hint: di
         "candidate_ids": candidates,
         "claimed_price": claimed_price,
         "clues": best_clues[:6] or [best_exp["category"], best_exp["hub"]],
-        "is_unmatched": best_score < 1.5,
+        "is_unmatched": is_unmatched,
     }
