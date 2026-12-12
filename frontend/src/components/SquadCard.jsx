@@ -146,7 +146,7 @@ export default function SquadCard({ squadId }) {
   const waText = encodeURIComponent(`${waMessage}\n\n${shareUrl}`)
 
   return (
-    <div className="min-h-screen bg-white pb-24 text-slate-900 lg:pb-10">
+    <div className="min-h-dvh overflow-x-clip bg-white pb-24 text-slate-900 lg:pb-10">
       {/* Top Bucketlistt Bar */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 lg:px-6">
@@ -159,7 +159,7 @@ export default function SquadCard({ squadId }) {
 
       <main className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12 lg:gap-6 lg:px-6 lg:py-6">
         {/* Left Column on Desktop: Hero, Reality Card & 12-Month Graph */}
-        <div className="space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           {/* Hero Photo + Match Pill */}
           <div className="trip-hero relative overflow-hidden rounded-2xl shadow-sm">
             <img
@@ -253,7 +253,7 @@ export default function SquadCard({ squadId }) {
         </div>
 
         {/* Right Column on Desktop: Next 4 Holidays Poll, Lock & Send to Squad */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
           {/* Current Date + 4 Upcoming Holidays Poll */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
           <div className="mb-4 flex items-start justify-between gap-2">

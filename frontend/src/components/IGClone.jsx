@@ -362,7 +362,7 @@ export default function IGClone({ reels, onExtracted }) {
       </aside>
 
       {/* Main Responsive Stage */}
-      <main className="relative flex flex-1 flex-col overflow-hidden bg-white">
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
         {/* Search Filter Bar */}
         {searchOpen && (
           <div className="z-20 mx-auto w-full max-w-[420px] border-b border-neutral-200 bg-white px-3 py-2">
@@ -385,7 +385,7 @@ export default function IGClone({ reels, onExtracted }) {
         )}
 
         {/* Center Workspace: Bottom-Left Info (md+) + Center 9:16 Video + Right Action Column (md+) */}
-        <div className="reels-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <div className="reels-stage relative flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-hidden">
           <header className={`absolute inset-x-0 top-0 z-20 flex h-16 items-center justify-center gap-5 md:hidden ${currentReel ? 'bg-gradient-to-b from-black/35 to-transparent text-white' : 'text-neutral-950'}`}>
             <button type="button" aria-label="Create from URL" onClick={() => handleNavClick('create')} className="absolute left-1 grid size-12 place-items-center"><Plus size={26} /></button>
             <button type="button" aria-pressed={feedMode === 'reels'} onClick={() => handleNavClick('reels')} className="text-xl font-bold aria-[pressed=false]:opacity-70">Reels</button>
@@ -426,7 +426,7 @@ export default function IGClone({ reels, onExtracted }) {
           {/* Center Vertical Snap-Scroll 9:16 Reels Column */}
           <div
             ref={feedRef}
-            className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-scroll bg-white md:col-start-2 md:aspect-[9/16] md:h-auto md:max-w-none md:rounded-[5px] md:shadow-[0_0_80px_18px_rgb(45_60_48_/_0.13)]"
+            className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-scroll bg-white md:col-start-2 md:aspect-[9/16] md:h-auto md:max-h-full md:max-w-none md:rounded-[5px] md:shadow-[0_0_80px_18px_rgb(45_60_48_/_0.13)]"
           >
             {filteredReels.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-neutral-600">
@@ -691,7 +691,7 @@ export default function IGClone({ reels, onExtracted }) {
       {/* Instagram Share Modal (Compact, Clean Layout Matching Reference) */}
       {shareReel && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-0 backdrop-blur-[1px] md:items-center md:p-4"
           onClick={() => !extracting && setShareReel(null)}
         >
           <div
@@ -699,7 +699,7 @@ export default function IGClone({ reels, onExtracted }) {
             role="dialog"
             aria-modal="true"
             aria-label="Share reel"
-            className="flex h-[min(510px,88dvh)] w-full max-w-[390px] flex-col overflow-hidden rounded-t-[28px] bg-white text-neutral-900 shadow-2xl sm:rounded-[28px]"
+            className="flex max-h-[92dvh] w-full md:h-[min(510px,88dvh)] md:max-w-[390px] flex-col overflow-hidden rounded-t-[28px] bg-white text-neutral-900 shadow-2xl md:rounded-[28px]"
           >
             <button type="button" aria-label="Close share sheet" disabled={extracting}
               onClick={() => setShareReel(null)}
@@ -726,7 +726,7 @@ export default function IGClone({ reels, onExtracted }) {
             )}
 
             {/* Recipients */}
-            <div className="no-scrollbar grid min-h-0 flex-1 grid-cols-3 content-start gap-x-2 gap-y-5 overflow-y-auto px-4 py-4">
+            <div className="no-scrollbar grid h-[312px] min-h-0 shrink grid-cols-3 auto-rows-[88px] content-start gap-x-2 gap-y-3 overflow-y-auto overscroll-contain px-3 py-3 md:h-auto md:flex-1">
               {recipients
                 .filter((c) => c.name.toLowerCase().includes(shareSearch.toLowerCase()))
                 .map((c) => (
@@ -745,7 +745,7 @@ export default function IGClone({ reels, onExtracted }) {
                       alt=""
                       width={80}
                       height={80}
-                      className="h-20 w-20 rounded-full border border-slate-200 object-cover transition group-hover:scale-105"
+                      className="size-16 shrink-0 rounded-full border border-slate-200 object-cover transition group-hover:scale-105"
                     />
                     <span className="w-full truncate text-[11px] leading-tight text-slate-800">
                       {c.name}

@@ -32,46 +32,65 @@ export default function SeasonChart({ monthlyPricing }) {
           <span key={label} className="flex items-center gap-1.5"><i className={`size-2 rounded-full ${color}`} />{label}</span>
         ))}
       </div>
-      <div className="relative mt-6 mb-3 ml-12">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28">
-          {ticks.map((price) => (
-            <div key={price} style={{ bottom: `${100 * (price - low) / (high - low)}%` }} className="absolute inset-x-0 border-t border-dashed border-slate-200">
-              <span className="absolute right-full -translate-y-1/2 pr-2 text-[10px] tabular-nums text-slate-500">₹{price.toLocaleString('en-IN')}</span>
-            </div>
-          ))}
+      <div className="mt-3 mb-3 flex items-start">
+        <div aria-hidden="true" className="relative w-12 shrink-0 pt-3">
+          <div className="relative h-28">
+            {ticks.map((price) => (
+              <span
+                key={price}
+                style={{ bottom: `${100 * (price - low) / (high - low)}%` }}
+                className="absolute right-0 translate-y-1/2 pr-2 text-[10px] tabular-nums text-slate-500"
+              >
+                ₹{price.toLocaleString('en-IN')}
+              </span>
+            ))}
+          </div>
         </div>
-        <svg aria-hidden="true" viewBox="0 0 12 100" preserveAspectRatio="none"
-          className="season-trend pointer-events-none absolute inset-x-0 top-0 h-28 w-full overflow-visible">
-          <defs>
-            <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" x2="12">
-              <stop stopColor="#f59e42" />
-              <stop offset=".5" stopColor="#dd2a7b" />
-              <stop offset="1" stopColor="#8134af" />
-            </linearGradient>
-          </defs>
-          <path d={trend} fill="none" stroke={`url(#${gradientId})`} strokeWidth="2"
-            strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="grid grid-cols-12">
-          {monthlyPricing.map((m, i) => {
-            const closed = m.season_type === 'closed'
-            const selected = m.month === active?.month
-            const detail = closed ? 'Closed' : `₹${m.avg_price.toLocaleString('en-IN')}`
-            return (
-              <button key={m.month} type="button" aria-label={`${m.month_name}, ${detail}`} aria-pressed={selected}
-                onClick={() => setSelectedMonth(m.month)} style={{ gridColumn: m.month }}
-                className="group relative min-w-0 rounded focus-visible:outline-2 focus-visible:outline-slate-700">
-                <span className="relative block h-28">
-                  <span className="absolute left-1/2 -translate-x-1/2 translate-y-1/2"
-                    style={{ bottom: `${pointHeight(m)}%` }}>
-                    <span style={{ animationDelay: `${i * 35}ms` }}
-                      className={`season-point block size-2.5 rounded-full ${seasons[m.season_type]?.color || 'bg-slate-500'} ${selected ? 'ring-2 ring-slate-800 ring-offset-2' : 'group-hover:ring-2 group-hover:ring-slate-300 group-hover:ring-offset-2'}`} />
-                  </span>
-                </span>
-                <span className={`mt-6 block text-[10px] sm:text-xs ${selected ? 'font-bold text-slate-950' : 'text-slate-600'}`}>{m.month_name.slice(0, 3)}</span>
-              </button>
-            )
-          })}
+        <div className="min-w-0 flex-1 overflow-x-auto pt-3 pr-2 pb-1 sm:overflow-visible sm:pr-1 sm:pb-0">
+          <div className="relative min-w-[440px] sm:min-w-0">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28">
+              {ticks.map((price) => (
+                <div
+                  key={price}
+                  style={{ bottom: `${100 * (price - low) / (high - low)}%` }}
+                  className="absolute inset-x-0 border-t border-dashed border-slate-200"
+                />
+              ))}
+            </div>
+            <svg aria-hidden="true" viewBox="0 0 12 100" preserveAspectRatio="none"
+              className="season-trend pointer-events-none absolute inset-x-0 top-0 h-28 w-full overflow-visible">
+              <defs>
+                <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" x2="12">
+                  <stop stopColor="#f59e42" />
+                  <stop offset=".5" stopColor="#dd2a7b" />
+                  <stop offset="1" stopColor="#8134af" />
+                </linearGradient>
+              </defs>
+              <path d={trend} fill="none" stroke={`url(#${gradientId})`} strokeWidth="2"
+                strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="grid grid-cols-12">
+              {monthlyPricing.map((m, i) => {
+                const closed = m.season_type === 'closed'
+                const selected = m.month === active?.month
+                const detail = closed ? 'Closed' : `₹${m.avg_price.toLocaleString('en-IN')}`
+                return (
+                  <button key={m.month} type="button" aria-label={`${m.month_name}, ${detail}`} aria-pressed={selected}
+                    onClick={() => setSelectedMonth(m.month)} style={{ gridColumn: m.month }}
+                    className="group relative min-w-0 rounded focus-visible:outline-2 focus-visible:outline-slate-700">
+                    <span className="relative block h-28">
+                      <span className="absolute left-1/2 -translate-x-1/2 translate-y-1/2"
+                        style={{ bottom: `${pointHeight(m)}%` }}>
+                        <span style={{ animationDelay: `${i * 35}ms` }}
+                          className={`season-point block rounded-full transition-all ${seasons[m.season_type]?.color || 'bg-slate-500'} ${selected ? 'size-3.5' : 'size-2.5 group-hover:size-3'}`} />
+                      </span>
+                    </span>
+                    <span className={`mt-6 block text-[10px] sm:text-xs ${selected ? 'font-bold text-slate-950' : 'text-slate-600'}`}>{m.month_name.slice(0, 3)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
       {active && <div aria-live="polite" className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-3 text-sm">
