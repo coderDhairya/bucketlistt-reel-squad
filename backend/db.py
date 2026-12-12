@@ -255,12 +255,12 @@ def init_db(reset: bool = False) -> None:
                 )
 
         holidays = [
-            ("hol-xmas", "Christmas Long Weekend", "Dec 25–27 (Fri–Sun)", "2026-12-25", 0, 12, "0 Leaves Needed"),
-            ("hol-ny", "New Year Weekend", "Jan 1–3 (Fri–Sun)", "2027-01-01", 0, 1, "0 Leaves Needed"),
+            ("hol-xmas", "Christmas Long Weekend", "Dec 25–27 (Fri–Sun)", "2026-12-25", 0, 12, "0 Leaves"),
+            ("hol-ny", "New Year Weekend", "Jan 1–3 (Fri–Sun)", "2027-01-01", 0, 1, "0 Leaves"),
             ("hol-pongal", "Sankranti / Pongal", "Jan 14–17 (Thu–Sun)", "2027-01-14", 1, 1, "1 Leave → 4 Days"),
             ("hol-rep", "Republic Day Weekend", "Jan 23–26 (Sat–Tue)", "2027-01-23", 1, 1, "1 Leave → 4 Days"),
-            ("hol-shiv", "Maha Shivratri Break", "Mar 6–8 (Sat–Mon)", "2027-03-06", 0, 3, "0 Leaves Needed"),
-            ("hol-holi", "Holi Long Weekend", "Mar 20–22 (Sat–Mon)", "2027-03-20", 0, 3, "0 Leaves Needed"),
+            ("hol-shiv", "Maha Shivratri Break", "Mar 6–8 (Sat–Mon)", "2027-03-06", 0, 3, "0 Leaves"),
+            ("hol-holi", "Holi Long Weekend", "Mar 20–22 (Sat–Mon)", "2027-03-20", 0, 3, "0 Leaves"),
         ]
         cur.executemany("INSERT INTO holidays VALUES (?,?,?,?,?,?,?)", holidays)
 

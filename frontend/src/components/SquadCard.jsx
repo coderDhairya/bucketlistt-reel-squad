@@ -315,8 +315,8 @@ export default function SquadCard({ squadId }) {
                     <div className="min-w-0">
                       <p className="text-[17px] font-bold leading-snug text-slate-900">{hol.label}</p>
                       <p className="text-xs text-slate-500">
-                        {hol.date_range} •{' '}
-                        <span className="font-semibold text-slate-700">{hol.tag}</span>
+                        <span className="whitespace-nowrap">{hol.date_range}</span> •{' '}
+                        <span className="whitespace-nowrap font-semibold text-slate-700">{hol.tag}</span>
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
