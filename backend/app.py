@@ -247,12 +247,18 @@ def get_squad(squad_id: str) -> dict[str, Any]:
         ]
 
     votes = json.loads(poll["votes_json"])
+    reel_row = conn.execute(
+        "SELECT video_url, creator FROM ig_reels WHERE title = ? OR target_experience_id = ? LIMIT 1",
+        (poll["reel_title"], poll["experience_id"]),
+    ).fetchone()
     conn.close()
 
     return {
         "squad": {
             "id": poll["id"],
             "reel_title": poll["reel_title"],
+            "reel_video_url": reel_row["video_url"] if reel_row else None,
+            "reel_creator": reel_row["creator"] if reel_row else None,
             "source_channel": poll["source_channel"],
             "confidence": poll["confidence"],
             "needs_disambiguation": bool(poll["needs_disambiguation"]),

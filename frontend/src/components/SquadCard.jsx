@@ -3,14 +3,20 @@ import { useEffect, useState } from 'react'
 import wordmark from '../assets/bucketlistt-wordmark.png'
 import {
   Calendar,
-  CheckCircle2,
-  FastForward,
+  ExternalLink,
   Lock,
   Share2,
   ShieldCheck,
   Users,
 } from 'lucide-react'
 import SeasonChart from './SeasonChart'
+
+const BOOKING_URLS = {
+  'rk-bungee': 'https://www.bucketlistt.com/rishikesh/himalayan-bungee/extreme-highest-bungee-117m-with-video',
+  'rk-rafting-36': 'https://www.bucketlistt.com/rishikesh/river-rafting',
+  'rk-rafting-16': 'https://www.bucketlistt.com/rishikesh/river-rafting/12-km-river-rafting-with-video',
+  'rk-rafting-70': 'https://www.bucketlistt.com/rishikesh/river-rafting',
+}
 
 export default function SquadCard({ squadId }) {
   const [data, setData] = useState(null)
@@ -122,25 +128,12 @@ export default function SquadCard({ squadId }) {
     setData(await resp.json())
   }
 
-  async function lockPlan(lockType) {
-    const targetHol = best_overlap?.holiday_id || upcoming_holidays[0]?.id
-    if (!targetHol) return
-    const resp = await fetch(`/api/squad/${squadId}/lock`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ holiday_id: targetHol, lock_type: lockType }),
-    })
-    setData(await resp.json())
-  }
-
-  async function simulateRevival() {
-    const resp = await fetch(`/api/squad/${squadId}/simulate-revival`, { method: 'POST' })
-    setData(await resp.json())
-  }
-
-  const hasSavedVotes = Object.keys(votes || {}).length > 0
+  const voterCount = Object.keys(votes || {}).length
+  const hasSavedVotes = voterCount > 0
   const hasDraftVote = pickedHolidays.length > 0 && friendName.trim().length > 0
   const canSendToSquad = hasSavedVotes || hasDraftVote
+  const canBookTrip = voterCount > 1
+  const bookingUrl = BOOKING_URLS[experience.id] || 'https://www.bucketlistt.com/'
 
   const shareUrl = `${window.location.origin}/squad/${squadId}`
   const waText = encodeURIComponent(`${waMessage}\n\n${shareUrl}`)
@@ -160,17 +153,30 @@ export default function SquadCard({ squadId }) {
       <main className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12 lg:gap-6 lg:px-6 lg:py-6">
         {/* Left Column on Desktop: Hero, Reality Card & 12-Month Graph */}
         <div className="min-w-0 space-y-4 lg:col-span-7">
-          {/* Hero Photo + Match Pill */}
+          {/* Hero Video / Photo + Match Pill */}
           <div className="trip-hero relative overflow-hidden rounded-2xl shadow-sm">
             <img
               src={experience.image_url}
               alt={experience.title}
               className="h-48 w-full object-cover sm:h-64 lg:h-72"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-            <div className="absolute left-3.5 top-3.5 flex items-center gap-1.5">
+            {squad.reel_video_url && (
+              <video
+                src={squad.reel_video_url}
+                autoPlay
+                loop
+                muted
+                playsInline
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none'
+                }}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+            <div className="pointer-events-none absolute left-3.5 top-3.5 flex items-center gap-1.5">
               <span className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
-                Matched from Reel • {Math.round(squad.confidence * 100)}%
+                {squad.reel_creator ? `From ${squad.reel_creator}'s Reel` : 'From Reel'}
               </span>
             </div>
             <div className="absolute bottom-3.5 left-4 right-4 text-white">
@@ -208,15 +214,15 @@ export default function SquadCard({ squadId }) {
           </div>
         )}
 
-          {/* "What the Reel Hides" Verified Reality Card */}
+          {/* "Know Before You Go" Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Verified Reality (What the Reel Hides)
+                  Know Before You Go
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold text-slate-900">
+                  <span className="text-3xl font-extrabold text-slate-900">
                     ₹{experience.verified_price.toLocaleString('en-IN')}
                   </span>
                   <span className="text-xs text-slate-500">/ person</span>
@@ -256,24 +262,14 @@ export default function SquadCard({ squadId }) {
         <div className="min-w-0 space-y-4 lg:col-span-5">
           {/* Current Date + 4 Upcoming Holidays Poll */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
-          <div className="mb-4 flex items-start justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-1.5 text-xl font-bold tracking-tight text-slate-900">
-                <Calendar className="h-5 w-5 text-[#FF4D3D]" />
-                Holiday poll
-              </h3>
-              <p className="text-sm text-slate-600">
-                From {squad.current_reference_date} • Pick all dates you’re free
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={simulateRevival}
-              className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
-              title="Simulate 30 days later revival"
-            >
-              <FastForward className="h-3 w-3" /> +30 Days
-            </button>
+          <div className="mb-3">
+            <h3 className="flex items-center gap-1.5 text-xl font-bold tracking-tight text-slate-900">
+              <Calendar className="h-5 w-5 text-[#FF4D3D]" />
+              Holiday poll
+            </h3>
+            <p className="text-sm text-slate-600">
+              Pick all dates you’re free
+            </p>
           </div>
 
           {/* Live Overlap Banner */}
@@ -315,30 +311,32 @@ export default function SquadCard({ squadId }) {
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-base font-bold leading-snug text-slate-900">{hol.label}</p>
-                      <p className="text-sm text-slate-500">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[17px] font-bold leading-snug text-slate-900">{hol.label}</p>
+                      <p className="text-xs text-slate-500">
                         {hol.date_range} •{' '}
                         <span className="font-semibold text-slate-700">{hol.tag}</span>
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-lg font-bold leading-snug tabular-nums text-slate-900">
+                    <div className="shrink-0 text-right">
+                      <p className="text-[17px] font-bold leading-snug tabular-nums text-slate-900">
                         ₹{hol.dynamic_price.toLocaleString('en-IN')}
                       </p>
-                      <p className="text-xs font-semibold text-emerald-700">
-                        {hol.slots_left} OkGhumo slots
+                      <p className="text-[11px] font-semibold text-emerald-700">
+                        {hol.slots_left} spots left{' '}
+                        <span className="ml-1 font-bold text-[#FF4D3D]">
+                          · {selected ? 'Selected ✓' : 'Select'}
+                        </span>
                       </p>
                     </div>
                   </div>
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      {votersForHol.length ? votersForHol.join(', ') : 'No votes yet'}
-                    </span>
-                    <span className="font-bold text-[#FF4D3D]">{selected ? 'Selected ✓' : 'Select'}</span>
-                  </div>
+                  {votersForHol.length > 0 && (
+                    <div className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                      <Users className="h-3 w-3 shrink-0" />
+                      <span>{votersForHol.join(', ')}</span>
+                    </div>
+                  )}
                 </button>
               )
             })}
@@ -371,52 +369,12 @@ export default function SquadCard({ squadId }) {
           )}
         </div>
 
-        {/* Policy-Safe Commitment Lock */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          {squad.lock_status === 'locked' ? (
-            <div className="flex items-center gap-2 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5 shrink-0" />
-              <div>
-                <p className="text-xs font-extrabold">
-                  Squad Window Locked ({squad.lock_type === 'date_open_pass' ? '90-Day Date-Open Pass' : '48h Partial Payment Hold'})!
-                </p>
-                <p className="text-[11px] text-slate-600">
-                  Synced with OkGhumo & Razorpay partial-payment T&C.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <p className="text-xs font-bold text-slate-900">Lock Squad Before Slots Fill</p>
-              <p className="mb-2.5 text-[11px] text-slate-500">
-                Uses Bucketlistt’s Razorpay partial-payment T&C (zero operator blocking).
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => lockPlan('partial_hold')}
-                  className="flex items-center justify-center gap-1 rounded-xl bg-[#FF4D3D] py-2.5 text-[11px] font-bold text-white"
-                >
-                  <Lock className="h-3.5 w-3.5" /> 20% Hold (48h)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => lockPlan('date_open_pass')}
-                  className="rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-[11px] font-bold text-slate-800"
-                >
-                  ₹299 Date-Open Pass
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
           {/* Mobile/Tablet 12-Month Seasonality & Price Graph */}
           <div className="lg:hidden">
             <SeasonChart monthlyPricing={monthly_pricing} />
           </div>
 
-          {/* Desktop Send to Squad CTA */}
+          {/* Desktop Send to Squad + Book the Trip CTAs */}
           {voteError && (
             <p className="hidden rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 lg:block">
               {voteError}
@@ -435,27 +393,68 @@ export default function SquadCard({ squadId }) {
             <Share2 className="h-4 w-4" />
             {canSendToSquad ? 'Send to Squad' : 'Select Holiday & Name to Send'}
           </button>
+
+          {canBookTrip ? (
+            <a
+              href={bookingUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden w-full items-center justify-center gap-2 rounded-full bg-[#FF4D3D] py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#e84233] lg:flex"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Book the Trip ({voterCount} Going) →
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="hidden w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-slate-200 py-3.5 text-sm font-extrabold text-slate-400 lg:flex"
+            >
+              <Lock className="h-4 w-4" />
+              Book the Trip (Unlocks at 2+ People)
+            </button>
+          )}
         </div>
       </main>
 
-      {/* Mobile / Tablet Sticky Bottom Share to WhatsApp */}
+      {/* Mobile / Tablet Sticky Bottom CTAs */}
       <div className="fixed bottom-0 inset-x-0 z-20 flex flex-col gap-1.5 border-t border-slate-200 bg-white/95 p-3 backdrop-blur lg:hidden">
         {voteError && (
           <p className="text-center text-[11px] font-semibold text-rose-600">{voteError}</p>
         )}
-        <button
-          type="button"
-          disabled={!canSendToSquad}
-          onClick={handleSendToSquad}
-          className={`mx-auto flex w-full max-w-lg items-center justify-center gap-2 rounded-full py-3 text-xs font-extrabold shadow-md transition ${
-            canSendToSquad
-              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-              : 'cursor-not-allowed bg-slate-200 text-slate-400 shadow-none'
-          }`}
-        >
-          <Share2 className="h-4 w-4" />
-          {canSendToSquad ? 'Send to Squad' : 'Select Holiday & Name to Send'}
-        </button>
+        <div className="mx-auto flex w-full max-w-lg gap-2">
+          <button
+            type="button"
+            disabled={!canSendToSquad}
+            onClick={handleSendToSquad}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-3 text-xs font-extrabold shadow-md transition ${
+              canSendToSquad
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'cursor-not-allowed bg-slate-200 text-slate-400 shadow-none'
+            }`}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            {canSendToSquad ? 'Send to Squad' : 'Select & Name'}
+          </button>
+          {canBookTrip ? (
+            <a
+              href={bookingUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FF4D3D] py-3 text-xs font-extrabold text-white shadow-md hover:bg-[#e84233]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Book Trip →
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="flex flex-1 cursor-not-allowed items-center justify-center gap-1 rounded-full bg-slate-200 py-3 text-[11px] font-extrabold text-slate-400"
+            >
+              <Lock className="h-3.5 w-3.5" /> Book (2+ Votes)
+            </button>
+          )}
+        </div>
       </div>
 
       {/* WhatsApp Send Modal */}
